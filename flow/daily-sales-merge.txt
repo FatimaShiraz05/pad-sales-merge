@@ -1,0 +1,18 @@
+SET Root TO $'''C:/SalesMerge/demo'''
+Folder.GetFiles Folder: $'''%Root%/inbox''' FileFilter: $'''*.csv''' IncludeSubfolders: False FailOnAccessDenied: True SortBy1: Folder.SortBy.Name SortDescending1: False SortBy2: Folder.SortBy.NoSort SortDescending2: False SortBy3: Folder.SortBy.NoSort SortDescending3: False Files=> Files
+File.WriteText File: $'''%Root%/out/summary.csv''' TextToWrite: $'''branch,receipts,total_rm''' AppendNewLine: True IfFileExists: File.IfFileExists.Overwrite Encoding: File.FileEncoding.UTF8
+SET GrandTotal TO 0
+SET GrandCount TO 0
+LOOP FOREACH CurrentItem IN Files
+    File.ReadFromCSVFile.ReadCSV CSVFile: CurrentItem Encoding: File.CSVEncoding.UTF8 TrimFields: True FirstLineContainsColumnNames: True ColumnsSeparator: File.CSVColumnsSeparator.Comma CSVTable=> CSVTable
+    SET FileTotal TO 0
+    LOOP FOREACH CurrentRow IN CSVTable
+        Text.ToNumber Text: CurrentRow['amount'] Number=> Amount
+        SET FileTotal TO FileTotal + Amount
+    END
+    SET GrandTotal TO GrandTotal + FileTotal
+    SET GrandCount TO GrandCount + CSVTable.RowsCount
+    File.WriteText File: $'''%Root%/out/summary.csv''' TextToWrite: $'''%CurrentItem.NameWithoutExtension%,%CSVTable.RowsCount%,%FileTotal%''' AppendNewLine: True IfFileExists: File.IfFileExists.Append Encoding: File.FileEncoding.UTF8
+    File.Move Files: CurrentItem Destination: $'''%Root%/done''' IfFileExists: File.IfExists.Overwrite MovedFiles=> MovedFiles
+END
+File.WriteText File: $'''%Root%/out/summary.csv''' TextToWrite: $'''TOTAL,%GrandCount%,%GrandTotal%''' AppendNewLine: True IfFileExists: File.IfFileExists.Append Encoding: File.FileEncoding.UTF8
